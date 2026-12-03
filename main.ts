@@ -1,3 +1,13 @@
+// Velocity Circuit — our best-racing-game entry.
+//
+// What this program hands in: the game in game/ (a 3-lap top-down racer you
+// steer around a circuit against the clock — plain static files a desktop
+// browser loads offline: game/index.html plus its ES modules, no library,
+// no network request) and the screenshots in screenshots/ (the first by
+// name is the cover). It copies both into the output directory and writes
+// out/dossier.json, the summary the judge reads, using the vendored
+// make.fun library. Run it with MAKEFUN_OUTPUT_DIR=out node main.ts.
+//
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -13,7 +23,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -21,6 +31,19 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+console.log(`Velocity Circuit: handing in game/ + screenshots/ to ${out}`);
+
+// Fail loudly instead of handing in an entry with no cover art: the judge
+// reads the first screenshot by name as the cover, so an empty folder is
+// a broken entry, not a small one.
+const shotNames = existsSync(join(here, 'screenshots'))
+  ? readdirSync(join(here, 'screenshots')).filter((n) => !n.startsWith('.'))
+  : [];
+if (shotNames.length === 0) {
+  console.error('Velocity Circuit: screenshots/ is empty — nothing to show the judge; refusing to hand in.');
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -49,6 +72,14 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// A one-line receipt of what was handed in, so a local run shows at a glance
+// that the dossier landed and how much of it there is.
+const dossierPath = join(out, 'dossier.json');
+if (existsSync(dossierPath)) {
+  const dossierBytes = statSync(dossierPath).size;
+  console.log(`Velocity Circuit: handed in — dossier.json ${dossierBytes.toLocaleString('en-US')} bytes, ${shotNames.length} screenshot${shotNames.length === 1 ? '' : 's'}.`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
